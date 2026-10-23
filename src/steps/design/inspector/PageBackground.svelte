@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ws } from '$lib/workspace/store.svelte';
+  import ColorField from './ColorField.svelte';
   import { visual } from '../visual/visual.svelte';
   import { readBackground, setBackgroundColor, setBackgroundFit, setBackgroundImage, type Fit } from '../visual/background';
 
@@ -18,7 +19,7 @@
   <div class="space-y-3">
     <div>
       <label class={cap} for="bg-colour">Background colour</label>
-      <input id="bg-colour" type="color" class="h-8 w-full rounded-md border-2 border-ink bg-white p-0.5" value={bg.color.startsWith('#') ? bg.color : '#ffffff'} onchange={(e) => setBackgroundColor(visual, e.currentTarget.value)} />
+      <ColorField id="bg-colour" value={bg.color.startsWith('#') ? bg.color : '#ffffff'} onchange={(hex, cmyk) => setBackgroundColor(visual, hex, cmyk)} />
     </div>
 
     <div>

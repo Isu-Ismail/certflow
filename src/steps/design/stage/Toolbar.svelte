@@ -3,7 +3,7 @@
   import { design, type ViewMode } from '../design.svelte';
   import Button from '$lib/ui/Button.svelte';
   import AddMenu from './AddMenu.svelte';
-  import { PanelLeft, PanelRight, ChevronLeft, ChevronRight, Minus, Plus } from '@lucide/svelte';
+  import { BookOpen, PanelLeft, PanelRight, ChevronLeft, ChevronRight, Minus, Plus } from '@lucide/svelte';
 
   const rows = $derived(design.sheet?.rows.length ?? 0);
   const current = $derived(Math.min(design.rowIndex, Math.max(rows - 1, 0)));
@@ -32,6 +32,10 @@
       <button class="{seg(design.mode === m.id)} {i ? 'border-l-2 border-ink' : ''}" aria-pressed={design.mode === m.id} onclick={() => design.setMode(m.id)}>{m.label}</button>
     {/each}
   </div>
+
+  <Button variant="outline" size="sm" class="order-5 sm:order-2" aria-label="How to write a design" title="How to write a design: rules, fonts, scripts and an AI prompt" onclick={() => (design.guideOpen = true)}>
+    <BookOpen class="size-4" /><span class="hidden sm:inline">Guide</span>
+  </Button>
 
   {#if !codeOnly}
     <div class="order-1 sm:order-3"><AddMenu /></div>

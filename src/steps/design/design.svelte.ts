@@ -27,6 +27,7 @@ class DesignUi {
   explorerOpen = $state(this.#saved.explorerOpen ?? window.innerWidth >= 768);
   inspectorOpen = $state(this.#saved.inspectorOpen ?? window.innerWidth >= 1100);
   newOpen = $state(false);
+  guideOpen = $state(false); // the "how to write a design" guide
   renderKey = $state(0); // bump to force the preview to re-render
   mode = $state<ViewMode>(this.#saved.mode ?? 'preview');
   // Text typed in the code editor, shown live in the preview before it becomes an undo step.

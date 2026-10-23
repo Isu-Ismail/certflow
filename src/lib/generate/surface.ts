@@ -5,6 +5,8 @@ import { compileDesign } from '$lib/render/compile';
 import type { PageSize } from '$lib/render/page';
 import { isTokenName, resolveColumn, TOKEN_SOURCE } from '$lib/workspace/tokens';
 import type { Row, WorkFile } from '$lib/workspace/types';
+import type { VectorCache, VectorOptions } from './vector';
+import type { Scene } from './vector/types';
 
 const TEXT_ATTRS = ['alt', 'title', 'aria-label'];
 
@@ -27,6 +29,7 @@ export class DesignSurface {
   #doc: Document;
   #texts: TextRecord[] = [];
   #attrs: AttrRecord[] = [];
+  #vector: VectorCache = { rasters: new Map() };
 
   private constructor(frame: HTMLIFrameElement, size: PageSize) {
     this.#frame = frame;
@@ -93,6 +96,17 @@ export class DesignSurface {
       });
     for (const r of this.#texts) r.node.data = fill(r.template);
     for (const r of this.#attrs) r.el.setAttribute(r.attr, fill(r.template));
+  }
+
+  /**
+   * The page as vector PDF drawing: real text in embedded fonts, paths for boxes, borders and gradients; only what a PDF
+   * cannot draw is a picture (see `lib/generate/vector`). Returns the one-page PDF and things worth telling the user.
+   */
+  async toVectorPdf(o: VectorOptions): Promise<{ bytes: Uint8Array; notes: string[]; scene: Scene; ms: { extract: number; raster: number; write: number } }> {
+    try { await this.#doc.fonts?.ready; } catch { /* old browser */ }
+    const { renderVector } = await import('./vector');
+    const dynamic = (el: Element) => this.#texts.some((r) => el.contains(r.node)) || this.#attrs.some((r) => el.contains(r.el));
+    return renderVector({ doc: this.#doc, size: this.size, isDynamic: dynamic, cache: this.#vector }, o);
   }
 
   /**

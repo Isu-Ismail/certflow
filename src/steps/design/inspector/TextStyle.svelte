@@ -1,5 +1,7 @@
 <script lang="ts">
   import { visual } from '../visual/visual.svelte';
+  import type { Cmyk } from '$lib/render/cmyk';
+  import ColorField from './ColorField.svelte';
   import { setFont } from '../visual/ops';
   import { firstFamily, GOOGLE_FONTS, SYSTEM_FONTS } from '../visual/fonts';
   import { Bold, Italic, Underline, TextAlignStart, TextAlignCenter, TextAlignEnd } from '@lucide/svelte';
@@ -14,6 +16,7 @@
 
   const num = (e: Event) => Number((e.currentTarget as HTMLInputElement).value);
   const css = (prop: string, value: string, label: string) => visual.setTextStyle(prop, value, label);
+  const pick = (prop: string, hex: string, cmyk: Cmyk | null, label: string) => { if (cmyk) visual.registerCmyk(hex, cmyk); css(prop, hex, label); };
 </script>
 
 {#if st}
@@ -38,9 +41,14 @@
         <input id="font-size" type="number" min="4" class={field} value={Math.round(st.fontSize * 10) / 10} onchange={(e) => css('font-size', `${num(e)}px`, 'Change font size')} />
       </div>
       <div>
-        <label class={cap} for="font-color">Colour</label>
-        <input id="font-color" type="color" class="h-8 w-full rounded-md border-2 border-ink bg-white p-0.5" value={st.color.startsWith('#') ? st.color : '#000000'} onchange={(e) => css('color', e.currentTarget.value, 'Change text colour')} />
+        <label class={cap} for="line-height">Line height</label>
+        <input id="line-height" type="number" step="0.1" min="0.5" class={field} value={Math.round(st.lineHeight * 100) / 100 || ''} placeholder="auto" onchange={(e) => css('line-height', String(num(e)), 'Change line height')} />
       </div>
+    </div>
+
+    <div>
+      <label class={cap} for="font-color">Colour</label>
+      <ColorField id="font-color" value={st.color.startsWith('#') ? st.color : '#000000'} onchange={(hex, cmyk) => pick('color', hex, cmyk, 'Change text colour')} />
     </div>
 
     <div class="flex overflow-hidden rounded-md border-2 border-ink" role="group" aria-label="Text style">
@@ -55,15 +63,9 @@
       <button class="{tog(st.textAlign === 'right')} border-l-2 border-ink" aria-label="Align right" onclick={() => css('text-align', 'right', 'Align text')}><TextAlignEnd class="size-4" /></button>
     </div>
 
-    <div class="grid grid-cols-2 gap-2">
-      <div>
-        <label class={cap} for="letter-spacing">Spacing px</label>
-        <input id="letter-spacing" type="number" step="0.5" class={field} value={Math.round(st.letterSpacing * 10) / 10} onchange={(e) => css('letter-spacing', `${num(e)}px`, 'Change letter spacing')} />
-      </div>
-      <div>
-        <label class={cap} for="line-height">Line height</label>
-        <input id="line-height" type="number" step="0.1" min="0.5" class={field} value={Math.round(st.lineHeight * 100) / 100 || ''} placeholder="auto" onchange={(e) => css('line-height', String(num(e)), 'Change line height')} />
-      </div>
+    <div>
+      <label class={cap} for="letter-spacing">Spacing px</label>
+      <input id="letter-spacing" type="number" step="0.5" class={field} value={Math.round(st.letterSpacing * 10) / 10} onchange={(e) => css('letter-spacing', `${num(e)}px`, 'Change letter spacing')} />
     </div>
   </div>
 {/if}

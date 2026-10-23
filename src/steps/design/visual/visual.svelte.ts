@@ -4,6 +4,7 @@
 // Elements are matched by `data-cf` id (index in the source HTML, see lib/render/dom.ts).
 // Style-only edits change both twins and skip a re-render; structural edits change `src` and re-render.
 import { indexAll, NON_VISUAL, serializeDoc } from '$lib/render/dom';
+import { pruneCmykEntries, readCmykMap, writeCmykEntry, type Cmyk } from '$lib/render/cmyk';
 import { readPageSize } from '$lib/render/page';
 import { ws } from '$lib/workspace/store.svelte';
 import { design } from '../design.svelte';
@@ -193,6 +194,7 @@ export class VisualEditor {
   /** Saves the source twin as the design's new HTML (one undo step). `recompile` = the stage must re-render. */
   commit(label: string, recompile = false) {
     if (!this.src) return;
+    pruneCmykEntries(this.src);
     const html = serializeDoc(this.src);
     this.liveHtml = recompile ? '' : html;
     design.apply(html, label);
@@ -203,6 +205,17 @@ export class VisualEditor {
   forceRender() {
     this.liveHtml = '';
     design.renderKey++;
+  }
+
+  /** Colours of this design that have exact CMYK ink values (see lib/render/cmyk.ts). */
+  cmykTable(): Map<string, Cmyk> {
+    void this.rev;
+    return this.src ? readCmykMap(this.src) : new Map();
+  }
+
+  /** Says that the screen colour `hex` is really this CMYK mix. Saved with the next `commit`. */
+  registerCmyk(hex: string, cmyk: Cmyk) {
+    if (this.src) writeCmykEntry(this.src, hex, cmyk);
   }
 
   /** Sets one inline CSS property on the selection (both twins) and saves. */

@@ -4,6 +4,7 @@ import { analyzeDesign } from '$lib/render/analyze';
 import { describeRoute } from '$lib/flow/describe';
 import { readPageSize } from '$lib/render/page';
 import { DesignSurface } from '$lib/generate/surface';
+import { forgetImages } from '$lib/generate/vector/images';
 import { pdfFromJpeg, mergePdfs } from '$lib/generate/pdf';
 import {
   batchKeys, clearJob, dropPages, folderSink, getPage, hashStrings, jobDone, jobTotal, loadJob, putPage, saveJob, zipSink,
@@ -61,6 +62,8 @@ class GenerateUi {
     }
     return out;
   });
+  /** things the vector writer reported while making certificates (fonts drawn as pictures…), per design */
+  notes = $state.raw<Record<string, string[]>>({});
   checks = $derived<Check[]>(this.#checks());
 
   get running() { return this.status === 'running' || this.status === 'stopping'; }
@@ -198,6 +201,7 @@ class GenerateUi {
       if (info.missingFiles.length) out.push({ level: 'warn', where: 'design', text: `${name}: missing file${info.missingFiles.length === 1 ? '' : 's'} ${info.missingFiles.join(', ')}.` });
       if (/<script[\s>]/i.test(d.html) && !designUi.isTrusted(name)) out.push({ level: 'warn', where: 'design', text: `${name} has a script that is switched off, so parts of it may sit in the wrong place.` });
     }
+    for (const [name, list] of Object.entries(this.notes)) for (const n of list) out.push({ level: 'warn', where: 'design', text: `${name}: ${n}` });
     if (skipped) out.push({ level: 'info', where: 'flow', text: `${skipped} skipped by the flow (no certificate).` });
     if (unassigned) out.push({ level: 'warn', where: 'flow', text: `${unassigned} ${unassigned === 1 ? 'person has' : 'people have'} no design (a branch of the flow is not connected).` });
     if (!this.toFolder) out.push({ level: 'info', where: 'options', text: canLinkFolder() ? 'No folder yet: you will be asked to pick one. Certificates are saved there in output/.' : 'This browser cannot save into a folder, so each finished batch is downloaded as a zip.' });
@@ -237,6 +241,14 @@ class GenerateUi {
   #dropSurfaces() {
     for (const p of this.#surfaces.values()) p.then((s) => s.destroy()).catch(() => {});
     this.#surfaces.clear();
+    forgetImages(); // the pictures of this run's blob URLs are no longer needed
+  }
+
+  /** Remembers what the vector writer had to say about a design (shown in the checks). */
+  #note(design: string, notes: string[]) {
+    const have = this.notes[design] ?? [];
+    const fresh = notes.filter((n) => !have.includes(n));
+    if (fresh.length) this.notes = { ...this.notes, [design]: [...have, ...fresh] };
   }
 
   /** One certificate as a one-page PDF. */
@@ -247,7 +259,17 @@ class GenerateUi {
     if (!sheet || !row) throw new Error('The row is no longer in the data');
     surface.setRow(row, sheet.columns, ws.tokenMap);
     const s = this.job?.settings ?? this.settings;
-    const jpeg = await surface.toJpeg(s.quality, 0.92, s.renderer ?? 'browser');
+    if ((s.renderer ?? 'vector') === 'vector') {
+      try {
+        const out = await surface.toVectorPdf({ cmyk: s.colorMode === 'cmyk', cropMarks: !!s.cropMarks, bleedMm: s.bleed ?? 0, scale: s.quality });
+        this.#note(item.design, out.notes);
+        return out.bytes;
+      } catch (e) {
+        console.warn('vector writer failed, drawing the page as a picture', e);
+        this.#note(item.design, ['The page could not be written as vector, so it was drawn as a picture instead.']);
+      }
+    }
+    const jpeg = await surface.toJpeg(s.quality, 0.92, s.renderer === 'html2canvas' ? 'html2canvas' : 'browser');
     const runs = s.selectableText === false ? [] : surface.textRuns();
     return pdfFromJpeg(jpeg, surface.size.width, surface.size.height, runs);
   }
@@ -261,6 +283,7 @@ class GenerateUi {
     if (!items.length) return;
     const before = this.status;
     this.status = 'previewing';
+    this.notes = {};
     this.#revokePreview();
     try {
       // one certificate for every different way through the flow first, then random ones up to ten
@@ -313,6 +336,7 @@ class GenerateUi {
   }
 
   async #startJob(sink: Sink) {
+    this.notes = {};
     const plan = this.plan;
     this.job = {
       version: 1,

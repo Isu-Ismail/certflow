@@ -1,4 +1,5 @@
 // The page background: a colour and/or an image from files/ (PNG, JPG, SVG…), set on the page root.
+import type { Cmyk } from '$lib/render/cmyk';
 import { rgbToHex } from './geometry';
 import type { VisualEditor } from './visual.svelte';
 
@@ -20,9 +21,10 @@ export function readBackground(v: VisualEditor): PageBackground {
 }
 
 /** Flat colour. Also clears a gradient/image from the design's own CSS so the colour is actually visible. */
-export function setBackgroundColor(v: VisualEditor, hex: string) {
+export function setBackgroundColor(v: VisualEditor, hex: string, cmyk: Cmyk | null = null) {
   const live = v.root, twin = v.src ? v.srcRoot() : null;
   if (!live || !twin) return;
+  if (cmyk) v.registerCmyk(hex, cmyk);
   for (const el of [live, twin]) {
     el.style.setProperty('background-color', hex);
     if (!twin.style.backgroundImage.includes('files/')) el.style.setProperty('background-image', 'none');

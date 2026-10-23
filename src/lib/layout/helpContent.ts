@@ -71,6 +71,6 @@ export const HELP: Record<Step, PageHelp> = {
       'Stop at any time. It finishes the certificate it is on, and Continue picks up where it stopped, even tomorrow.',
       'The four cards below the summary set the options: Files (one PDF per student or per batch), Folders (None, Auto or Choose), Batches (size, extra room, edit the plan) and Quality and names. Press the ! on a card to see what it does.',
     ],
-    tips: ['Save the workspace into a folder first (workspace menu). Without a folder, each finished batch is downloaded as a zip.', 'Keep this tab open while it runs: browsers slow down hidden tabs.', 'File names come from a column whose values are all different, such as a roll number.'],
+    tips: ['Save the workspace into a folder first (workspace menu). Without a folder, each finished batch is downloaded as a zip.', 'Keep this tab open while it runs: browsers slow down hidden tabs.', 'File names come from a column whose values are all different, such as a roll number.', 'Vector drawing (the default) gives sharp text and small files. For a print shop pick CMYK colours, a bleed and crop marks in “Quality and names”, and set exact CMYK values in the Design step.'],
   },
 };

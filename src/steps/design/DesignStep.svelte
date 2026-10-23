@@ -9,6 +9,7 @@
   import Inspector from './inspector/Inspector.svelte';
   import NewDesignModal from './modals/NewDesignModal.svelte';
   import FilePreviewModal from './modals/FilePreviewModal.svelte';
+  import GuideModal from './modals/GuideModal.svelte';
   import { FilePlus } from '@lucide/svelte';
 
   // Keyboard on the page: arrows move (Shift = 10px), Delete removes, Ctrl+D duplicates, Enter edits text, Esc deselects.
@@ -64,3 +65,4 @@
 
 <NewDesignModal />
 <FilePreviewModal />
+<GuideModal />

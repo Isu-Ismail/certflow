@@ -81,7 +81,8 @@ function generateConfig(o: Json): string[] {
   const num = (k: string, min: number) => { if (o[k] !== undefined && !(typeof o[k] === 'number' && o[k] >= min)) out.push(`"${k}" must be a number of at least ${min}.`); };
   const one = (k: string, set: unknown[]) => { if (o[k] !== undefined && !set.includes(o[k])) out.push(`"${k}" must be one of ${set.join(', ')}.`); };
   num('batchSize', 1); num('buffer', 0);
-  one('renderer', ['browser', 'html2canvas']);
+  one('renderer', ['vector', 'browser', 'html2canvas']); one('colorMode', ['rgb', 'cmyk']); num('bleed', 0);
+  if (o.cropMarks !== undefined && typeof o.cropMarks !== 'boolean') out.push('"cropMarks" must be true or false.');
   if (o.selectableText !== undefined && typeof o.selectableText !== 'boolean') out.push('"selectableText" must be true or false.');
   one('format', ['separate', 'combined']); one('group', ['none', 'auto', 'custom']); one('quality', [1, 2, 3]);
   for (const k of ['idColumns', 'groupColumns']) if (o[k] !== undefined && !stringMap(o[k])) out.push(`"${k}" must map data file names to column names.`);

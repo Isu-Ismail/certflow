@@ -25,10 +25,16 @@ export interface GenSettings {
   moves: Record<string, number>;
   /** How sharp the page is drawn: 1 = draft, 2 = standard (about 200 dpi), 3 = high. */
   quality: 1 | 2 | 3;
-  /** Who draws the page: the browser itself (exact), or the older html2canvas. */
-  renderer: 'browser' | 'html2canvas';
+  /** Who draws the page: the vector writer (real text and shapes), the browser itself (a picture), or the older html2canvas. */
+  renderer: 'vector' | 'browser' | 'html2canvas';
   /** Put the page's text into the PDF too (invisible, over the picture) so it can be selected, searched and copied. */
   selectableText: boolean;
+  /** Vector writer only: screen colours (RGB) or ink values (CMYK) for print. */
+  colorMode: 'rgb' | 'cmyk';
+  /** Vector writer only: corner marks outside the page. */
+  cropMarks: boolean;
+  /** Vector writer only: extra paper around the page that the background runs into, in mm. */
+  bleed: number;
 }
 
 export const DEFAULT_SETTINGS: GenSettings = {
@@ -43,8 +49,11 @@ export const DEFAULT_SETTINGS: GenSettings = {
   pattern: '',
   moves: {},
   quality: 2,
-  renderer: 'browser',
+  renderer: 'vector',
   selectableText: true,
+  colorMode: 'rgb',
+  cropMarks: false,
+  bleed: 0,
 };
 
 export const defaultPattern = (format: GenSettings['format']) => (format === 'separate' ? 'batch-{batch}/{group}/{id}.pdf' : 'batch-{batch}/{group}/{design}.pdf');
