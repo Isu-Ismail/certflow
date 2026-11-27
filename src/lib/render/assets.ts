@@ -12,6 +12,38 @@ export function blobUrl(blob: Blob): string {
   return url;
 }
 
+// `files/x.png`, `./files/x.png`, and (lenient) a bare `./x.png` / `x.png` when files/ has a file of that name
+const ASSET_URL = /^(?:\.\/)?(?:files\/)?([^/:?#]+)$/;
+const CSS_URL = /url\(\s*(['"]?)([^'")]+)\1\s*\)/g;
+const CSS_ASSET_URL = /url\(\s*(['"]?)(?:\.\/)?(?:files\/)?([^'")/:]+)\1\s*\)/g;
+
+export const URL_ATTRS = ['src', 'href', 'poster'] as const;
+export const TEXT_ATTRS = ['alt', 'title', 'aria-label'] as const;
+
+const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+
+/** Maps `files/x.png`, `./files/x.png`, `./x.png`, or `x.png` to its blob URL if present in `urls`. */
+export function resolveAssetUrl(raw: string, urls: Map<string, string>): string {
+  const m = raw.match(ASSET_URL);
+  return (m && urls.get(decode(m[1]))) || raw;
+}
+
+/** Rewrites `url(...)` asset references inside a CSS string to their blob URLs. */
+export function rewriteCssAssets(css: string, urls: Map<string, string>): string {
+  return css.replace(CSS_ASSET_URL, (m, q, name) => {
+    const url = urls.get(decode(name));
+    return url ? `url(${q}${url}${q})` : m;
+  });
+}
+
+/** Replaces `{tokens}` only inside CSS `url(...)` expressions, leaving CSS `{ ... }` rule blocks untouched. */
+export function fillCssUrls(css: string, replace: (s: string) => string): string {
+  return css.replace(CSS_URL, (_m, q: string, inner: string) => {
+    const filled = inner.includes('{') ? replace(inner).replace(/['"()\r\n]/g, '') : inner;
+    return `url(${q}${filled}${q})`;
+  });
+}
+
 /** file name under files/ -> blob URL */
 export function assetUrls(files: WorkFile[]): Map<string, string> {
   return new Map(files.map((f) => [f.name, blobUrl(f.blob)]));

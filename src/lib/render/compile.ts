@@ -1,6 +1,6 @@
 import { isTokenName, resolveColumn, TOKEN_SOURCE } from '$lib/workspace/tokens';
 import type { Row, WorkFile } from '$lib/workspace/types';
-import { assetUrls } from './assets';
+import { assetUrls, fillCssUrls, resolveAssetUrl, rewriteCssAssets, TEXT_ATTRS, URL_ATTRS } from './assets';
 import { indexAll } from './dom';
 import type { PageSize } from './page';
 
@@ -20,14 +20,6 @@ export interface CompileOptions {
   onAccent?: string;
 }
 
-// `files/x.png`, `./files/x.png`, and (lenient) a bare `./x.png` / `x.png` when files/ has a file of that name
-const ASSET_URL = /^(?:\.\/)?(?:files\/)?([^/:?#]+)$/;
-const CSS_ASSET_URL = /url\(\s*(['"]?)(?:\.\/)?(?:files\/)?([^'")/:]+)\1\s*\)/g;
-const URL_ATTRS = ['src', 'href', 'poster'];
-const TEXT_ATTRS = ['alt', 'title', 'aria-label'];
-
-const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
-
 /** Final document for the preview iframe / export: fields filled, files/ paths -> blob URLs, page size set. */
 export function compileDesign(html: string, o: CompileOptions): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -37,8 +29,9 @@ export function compileDesign(html: string, o: CompileOptions): string {
   if (o.editable) indexAll(doc).forEach((el, i) => el.setAttribute('data-cf', String(i)));
 
   if (!o.allowScripts) doc.querySelectorAll('script').forEach((s) => s.remove());
-  rewriteAssets(doc, urls);
+  // Fill {tokens} before rewriting asset URLs so e.g. `src="files/{roll}.png"` resolves to its blob URL.
   fillFields(doc, o);
+  rewriteAssets(doc, urls);
 
   const style = doc.createElement('style');
   style.setAttribute('data-certflow', '');
@@ -51,18 +44,19 @@ export function compileDesign(html: string, o: CompileOptions): string {
 }
 
 function rewriteAssets(doc: Document, urls: Map<string, string>) {
-  const mapCss = (css: string) => css.replace(CSS_ASSET_URL, (m, q, name) => (urls.has(decode(name)) ? `url(${q}${urls.get(decode(name))}${q})` : m));
-
   for (const el of doc.querySelectorAll('*')) {
     for (const attr of URL_ATTRS) {
-      const m = el.getAttribute(attr)?.match(ASSET_URL);
-      const url = m && urls.get(decode(m[1]));
-      if (url) el.setAttribute(attr, url);
+      const v = el.getAttribute(attr);
+      if (!v) continue;
+      const next = resolveAssetUrl(v, urls);
+      if (next !== v) el.setAttribute(attr, next);
     }
     const inline = el.getAttribute('style');
-    if (inline?.includes('url(')) el.setAttribute('style', mapCss(inline));
+    if (inline?.includes('url(')) el.setAttribute('style', rewriteCssAssets(inline, urls));
   }
-  for (const s of doc.querySelectorAll('style')) if (s.textContent?.includes('url(')) s.textContent = mapCss(s.textContent);
+  for (const s of doc.querySelectorAll('style')) {
+    if (s.textContent?.includes('url(')) s.textContent = rewriteCssAssets(s.textContent, urls);
+  }
 }
 
 function fillFields(doc: Document, o: CompileOptions) {
@@ -86,10 +80,17 @@ function fillFields(doc: Document, o: CompileOptions) {
     else node.data = replace(text);
   }
   if (!o.showFields) {
-    for (const el of doc.body.querySelectorAll('*')) {
-      for (const attr of TEXT_ATTRS) {
+    for (const el of doc.querySelectorAll('*')) {
+      for (const attr of [...TEXT_ATTRS, ...URL_ATTRS]) {
         const v = el.getAttribute(attr);
         if (v?.includes('{')) el.setAttribute(attr, replace(v));
+      }
+      const inline = el.getAttribute('style');
+      if (inline?.includes('{') && inline.includes('url(')) el.setAttribute('style', fillCssUrls(inline, replace));
+    }
+    for (const s of doc.querySelectorAll('style')) {
+      if (s.textContent?.includes('{') && s.textContent.includes('url(')) {
+        s.textContent = fillCssUrls(s.textContent, replace);
       }
     }
   }

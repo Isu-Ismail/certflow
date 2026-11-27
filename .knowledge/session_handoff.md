@@ -1,11 +1,11 @@
 # Session Handoff
 
-_Last updated: 2026-10-22_
+_Last updated: 2026-11-28_
 
 ## State of the project
 
 - The redesign is now `main` (the old app was dropped; the old main tip is kept as tag `old-main-final` on the remote). Work on `main`. Never rewrite `main` again.
-- Live at https://codism.in/certflow/ from the `deploy` branch (built from committed `dist/`). Deploy = commit `dist/` with "build" in the message; after test builds restore with `git checkout -- dist && git clean -fdq dist`. The workflow (`.github/workflows/deploy.yml`) also makes sure `sitemap.xml`, `robots.txt`, `og-image.png` (from `public/`) are in the deploy branch and stamps the sitemap date.
+- Live at https://certflow.codism.in/ from the `deploy` branch (built from committed `dist/`, with `public/CNAME` and `cname: certflow.codism.in` in `.github/workflows/deploy.yml`). Deploy = commit `dist/` with "build" in the message; after test builds restore with `git checkout -- dist && git clean -fdq dist`. The workflow (`.github/workflows/deploy.yml`) also makes sure `sitemap.xml`, `robots.txt`, `og-image.png`, and `CNAME` (from `public/`) are in the deploy branch and stamps the sitemap date.
 - Checks: `pnpm dlx svelte-check --workspace .` (0 errors) and `pnpm build` pass. No test suite; pure logic (flow engine, combine) was checked with throwaway Node scripts; UI was verified with headless Chrome screenshots (see "Browser testing" below).
 - Plans/decisions: `.knowledge/redesign_plan.md`, `.knowledge/design_step_plan.md`; UI mock `workspace_example.html`. The older `.knowledge/architecture.md` and `features/*` describe the OLD app (reference only, to be rewritten once the redesign is committed).
 
@@ -148,3 +148,7 @@ Fixed from `review.md`:
 - Not verified in a browser yet: the modal, and the claim that `@font-face` files from `files/` embed.
 - `certificate/certificate.html` (user's design) was edited: no rotate, no transparent gradients, no `::before/::after`; corners are bordered boxes.
 - WARNING: half-done, untested engine edits in `vector/` (`types.ts` Mat/m, `css.ts` allows alpha stops, `pen.ts` SMask in `shade`, `write.ts` clip/op matrices). `extract.ts` does NOT yet read transforms. Finish (transform support) or revert before relying on them.
+
+## Recent fixes (2026-11-28)
+- **Dynamic `{field}` asset URLs:** `lib/render/compile.ts` now runs `fillFields` before `rewriteAssets`, and `fillFields` replaces `{tokens}` in `URL_ATTRS` (`src`, `href`, `poster`) and inside CSS `url(...)` (`style` attributes and `<style>` blocks via `fillCssUrls` in `lib/render/assets.ts`). `lib/generate/surface.ts` (`DesignSurface`) records dynamic URL attributes and CSS `url(...)` templates, resolves them to `blob:` URLs in `setRow()`, marks them `dynamic` for vector PDFs, and re-settles images before rendering.
+- **Custom domain `certflow.codism.in`:** Added `public/CNAME`, added `CNAME` + `cname: certflow.codism.in` in `.github/workflows/deploy.yml` (so `force_orphan: true` no longer wipes it), and updated canonical/OG/JSON-LD/sitemap/robots URLs in `index.html`, `public/sitemap.xml`, and `public/robots.txt` to `https://certflow.codism.in/`.

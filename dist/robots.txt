@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://codism.in/certflow/sitemap.xml
+Sitemap: https://certflow.codism.in/sitemap.xml

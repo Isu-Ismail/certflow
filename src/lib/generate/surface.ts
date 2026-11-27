@@ -1,5 +1,6 @@
 // One design, loaded ONCE into a hidden frame. For every student only the text of the {fields} is swapped, then the
 // page is turned into a PDF page. Nothing is re-parsed or re-downloaded between certificates.
+import { assetUrls, fillCssUrls, resolveAssetUrl, rewriteCssAssets, TEXT_ATTRS, URL_ATTRS } from '$lib/render/assets';
 import { bakeScripts } from '$lib/render/bake';
 import { compileDesign } from '$lib/render/compile';
 import type { PageSize } from '$lib/render/page';
@@ -8,10 +9,9 @@ import type { Row, WorkFile } from '$lib/workspace/types';
 import type { VectorCache, VectorOptions } from './vector';
 import type { Scene } from './vector/types';
 
-const TEXT_ATTRS = ['alt', 'title', 'aria-label'];
-
 interface TextRecord { node: Text; template: string }
 interface AttrRecord { el: Element; attr: string; template: string }
+interface CssRecord { el: Element; template: string }
 
 /** One line of text on the page. x = left edge, y = baseline, in css px from the page's top left. */
 export interface TextRun { text: string; x: number; y: number; width: number; size: number; bold: boolean }
@@ -27,14 +27,19 @@ export class DesignSurface {
   readonly size: PageSize;
   #frame: HTMLIFrameElement;
   #doc: Document;
+  #urls: Map<string, string>;
   #texts: TextRecord[] = [];
   #attrs: AttrRecord[] = [];
+  #urlAttrs: AttrRecord[] = [];
+  #styleAttrs: CssRecord[] = [];
+  #styleTags: CssRecord[] = [];
   #vector: VectorCache = { rasters: new Map() };
 
-  private constructor(frame: HTMLIFrameElement, size: PageSize) {
+  private constructor(frame: HTMLIFrameElement, size: PageSize, urls: Map<string, string>) {
     this.#frame = frame;
     this.#doc = frame.contentDocument!;
     this.size = size;
+    this.#urls = urls;
   }
 
   static async create(o: SurfaceOptions): Promise<DesignSurface> {
@@ -52,7 +57,7 @@ export class DesignSurface {
     const loaded = new Promise<void>((resolve) => { frame.onload = () => resolve(); });
     document.body.appendChild(frame);
     await loaded;
-    const surface = new DesignSurface(frame, o.size);
+    const surface = new DesignSurface(frame, o.size, assetUrls(o.files));
     await surface.#settle();
     surface.#record();
     return surface;
@@ -78,11 +83,21 @@ export class DesignSurface {
       if (tag === 'STYLE' || tag === 'SCRIPT') continue;
       if ((n as Text).data.includes('{')) this.#texts.push({ node: n as Text, template: (n as Text).data });
     }
-    for (const el of this.#doc.body.querySelectorAll('*')) {
+    for (const el of this.#doc.querySelectorAll('*')) {
       for (const attr of TEXT_ATTRS) {
         const v = el.getAttribute(attr);
         if (v?.includes('{')) this.#attrs.push({ el, attr, template: v });
       }
+      for (const attr of URL_ATTRS) {
+        const v = el.getAttribute(attr);
+        if (v?.includes('{')) this.#urlAttrs.push({ el, attr, template: v });
+      }
+      const inline = el.getAttribute('style');
+      if (inline?.includes('{') && inline.includes('url(')) this.#styleAttrs.push({ el, template: inline });
+    }
+    for (const el of this.#doc.querySelectorAll('style')) {
+      const css = el.textContent;
+      if (css?.includes('{') && css.includes('url(')) this.#styleTags.push({ el, template: css });
     }
   }
 
@@ -96,6 +111,9 @@ export class DesignSurface {
       });
     for (const r of this.#texts) r.node.data = fill(r.template);
     for (const r of this.#attrs) r.el.setAttribute(r.attr, fill(r.template));
+    for (const r of this.#urlAttrs) r.el.setAttribute(r.attr, resolveAssetUrl(fill(r.template), this.#urls));
+    for (const r of this.#styleAttrs) r.el.setAttribute('style', rewriteCssAssets(fillCssUrls(r.template, fill), this.#urls));
+    for (const r of this.#styleTags) r.el.textContent = rewriteCssAssets(fillCssUrls(r.template, fill), this.#urls);
   }
 
   /**
@@ -103,9 +121,14 @@ export class DesignSurface {
    * cannot draw is a picture (see `lib/generate/vector`). Returns the one-page PDF and things worth telling the user.
    */
   async toVectorPdf(o: VectorOptions): Promise<{ bytes: Uint8Array; notes: string[]; scene: Scene; ms: { extract: number; raster: number; write: number } }> {
-    try { await this.#doc.fonts?.ready; } catch { /* old browser */ }
+    if (this.#urlAttrs.length || this.#styleAttrs.length || this.#styleTags.length) await this.#settle();
+    else try { await this.#doc.fonts?.ready; } catch { /* old browser */ }
     const { renderVector } = await import('./vector');
-    const dynamic = (el: Element) => this.#texts.some((r) => el.contains(r.node)) || this.#attrs.some((r) => el.contains(r.el));
+    const dynamic = (el: Element) =>
+      this.#texts.some((r) => el.contains(r.node)) ||
+      this.#attrs.some((r) => el.contains(r.el)) ||
+      this.#urlAttrs.some((r) => el.contains(r.el)) ||
+      this.#styleAttrs.some((r) => el.contains(r.el));
     return renderVector({ doc: this.#doc, size: this.size, isDynamic: dynamic, cache: this.#vector }, o);
   }
 
@@ -115,7 +138,8 @@ export class DesignSurface {
    * html2canvas redraws the page by hand and is only the fallback: it paints gradient text as solid blocks.
    */
   async toJpeg(scale = 2, quality = 0.92, renderer: 'browser' | 'html2canvas' = 'browser'): Promise<Uint8Array> {
-    try { await this.#doc.fonts?.ready; } catch { /* old browser */ }
+    if (this.#urlAttrs.length || this.#styleAttrs.length || this.#styleTags.length) await this.#settle();
+    else try { await this.#doc.fonts?.ready; } catch { /* old browser */ }
     const viaHtml2canvas = async () => {
       const { default: html2canvas } = await import('html2canvas');
       return html2canvas(this.#doc.documentElement, {

@@ -19,14 +19,14 @@ jobs:
 
       # SEO files live in public/ (Vite copies them into dist/ on build). Make sure they are in the published
       # folder even when dist/ was committed without them, and stamp today's date on the sitemap.
-      - name: Add SEO files (sitemap.xml, robots.txt, share image) to dist
+      - name: Add SEO files and CNAME to dist
         run: |
-          for f in sitemap.xml robots.txt og-image.png; do
+          for f in sitemap.xml robots.txt og-image.png CNAME; do
             [ -f "dist/$f" ] || cp "public/$f" "dist/$f"
           done
           sed -i "s|<lastmod>.*</lastmod>|<lastmod>$(date -u +%F)</lastmod>|" dist/sitemap.xml
           touch dist/.nojekyll
-          test -s dist/sitemap.xml && test -s dist/robots.txt && test -s dist/index.html
+          test -s dist/sitemap.xml && test -s dist/robots.txt && test -s dist/CNAME && test -s dist/index.html
           echo "dist contents:" && ls -la dist
 
       - name: Publish dist folder to deploy branch
@@ -35,4 +35,5 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist
           publish_branch: deploy
+          cname: certflow.codism.in
           force_orphan: true
